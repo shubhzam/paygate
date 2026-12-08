@@ -1,0 +1,26 @@
+{
+  "name": "@paygate/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "pnpm generate && tsc --noEmit",
+    "typecheck": "pnpm build",
+    "dev": "pnpm generate && node --env-file-if-exists=../../.env --import=tsx --watch src/server.ts",
+    "start": "node --env-file-if-exists=../../.env --import=tsx src/server.ts",
+    "test": "node --test src/health.test.ts"
+  },
+  "dependencies": {
+    "@paygate/shared": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "8.23.0",
+    "redis": "6.0.1",
+    "tsx": "4.23.12"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "prisma": "7.10.1",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "paygate",
+  "private": true,
+  "packageManager": "pnpm@10.34.5",
+  "engines": { "node": ">=24.11.0 <25" },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "test": "pnpm --filter @paygate/api test"
+  },
+  "devDependencies": {
+    "turbo": "2.11.13"
+  }
+}

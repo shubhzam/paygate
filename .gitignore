@@ -1,0 +1,8 @@
+node_modules/
+.turbo/
+.next/
+.env*
+!.env.example
+apps/api/generated/
+*.tsbuildinfo
+next-env.d.ts
