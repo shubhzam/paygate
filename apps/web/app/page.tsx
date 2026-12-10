@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Provider } from "react-redux";
 
@@ -26,7 +27,10 @@ function StatusPage() {
     <main className="mx-auto max-w-2xl px-5 py-14 sm:px-8 sm:py-22">
       <header className="mb-9 border-b border-slate-800 pb-6">
         <p className="mb-3 text-sm font-semibold tracking-wide text-teal-300">Paygate</p>
-        <h1 className="text-4xl font-semibold tracking-tight">System status</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="text-4xl font-semibold tracking-tight">System status</h1>
+          <Link href="/invoices" className="text-sm font-medium text-teal-300 hover:underline">Invoice intake</Link>
+        </div>
       </header>
       <section aria-labelledby="current-status" className="rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:p-7">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">

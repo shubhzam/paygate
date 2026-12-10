@@ -1,5 +1,8 @@
 name: paygate
 
+x-database: &database
+  DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-paygate}:${POSTGRES_PASSWORD:-paygate_local}@postgres:5432/${POSTGRES_DB:-paygate}}
+
 services:
   postgres:
     image: postgres:17.12-bookworm
@@ -25,22 +28,64 @@ services:
       retries: 15
     networks: [paygate-net]
 
+  migrate:
+    image: paygate-api
+    pull_policy: never
+    command: ["pnpm", "--filter", "@paygate/api", "exec", "prisma", "migrate", "deploy"]
+    environment: *database
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [paygate-net]
+
+  invoice-parser:
+    image: ${PAYGATE_PARSER_IMAGE:-paygate-invoice-parser:local}
+    profiles: [build-images]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.invoice-parser
+
+  extraction-runner:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.extraction-runner
+    environment:
+      PAYGATE_PARSER_IMAGE: ${PAYGATE_PARSER_IMAGE:-paygate-invoice-parser:local}
+    network_mode: none
+    stop_grace_period: 15s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - extraction-socket:/run/paygate-extraction
+
   api:
+    image: paygate-api
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     environment:
       HOST: 0.0.0.0
       PORT: "3001"
-      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-paygate}:${POSTGRES_PASSWORD:-paygate_local}@postgres:5432/${POSTGRES_DB:-paygate}}
+      <<: *database
+      PAYGATE_INTAKE_SECRET: ${PAYGATE_INTAKE_SECRET:-}
       REDIS_URL: redis://redis:6379
+      PAYGATE_EXTRACTION_SOCKET: /run/paygate-extraction/runner.sock
+    volumes:
+      - extraction-socket:/run/paygate-extraction:ro
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      extraction-runner:
+        condition: service_started
     ports:
-      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:${PAYGATE_API_HOST_PORT:-3001}:3001"
     networks: [paygate-net]
 
   web:
@@ -49,6 +94,8 @@ services:
       dockerfile: apps/web/Dockerfile
     environment:
       PAYGATE_API_URL: http://api:3001
+      PAYGATE_INTAKE_SECRET: ${PAYGATE_INTAKE_SECRET:-}
+      PAYGATE_WEB_ORIGIN: ${PAYGATE_WEB_ORIGIN:-http://localhost:3000}
     depends_on:
       api:
         condition: service_started
@@ -62,3 +109,4 @@ networks:
 
 volumes:
   postgres-data:
+  extraction-socket:

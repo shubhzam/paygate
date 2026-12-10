@@ -2,10 +2,13 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { createClient } from "redis";
 
 import { PrismaClient } from "../generated/prisma/client.ts";
+import { createInvoiceExtraction, createSandboxParser } from "./extraction.ts";
 import { createHealthChecker } from "./health.ts";
 import { createHealthServer } from "./http.ts";
+import { createInvoiceHandler } from "./invoice-http.ts";
+import { createInvoiceService } from "./invoices.ts";
 
-const { DATABASE_URL, REDIS_URL, PORT = "3001", HOST = "127.0.0.1" } = process.env;
+const { DATABASE_URL, REDIS_URL, PAYGATE_INTAKE_SECRET, PORT = "3001", HOST = "127.0.0.1" } = process.env;
 if (!DATABASE_URL || !REDIS_URL) {
   throw new Error("Set DATABASE_URL and REDIS_URL before starting the Paygate API.");
 }
@@ -18,6 +21,18 @@ const postgres = new PrismaClient({
     query_timeout: 500,
   }),
 });
+
+const invoiceDatabase = new PrismaClient({
+  adapter: new PrismaPg({
+    connectionString: DATABASE_URL,
+    connectionTimeoutMillis: 500,
+    statement_timeout: 3_800,
+    query_timeout: 4_500,
+    max: 4,
+  }),
+});
+const extractInvoice = createInvoiceExtraction(invoiceDatabase, createSandboxParser(process.env.PAYGATE_EXTRACTION_SOCKET));
+const handleInvoice = createInvoiceHandler(createInvoiceService(invoiceDatabase), PAYGATE_INTAKE_SECRET, extractInvoice);
 
 const redis = createClient({
   url: REDIS_URL,
@@ -59,7 +74,7 @@ const server = createHealthServer(createHealthChecker(
       clearTimeout(timeout);
     }
   },
-));
+), handleInvoice);
 
 server.listen(Number(PORT), HOST, () => {
   console.log(`Paygate API listening on http://${HOST}:${PORT}`);
@@ -70,7 +85,7 @@ function stop() {
     if (redis.isOpen) {
       redis.destroy();
     }
-    void postgres.$disconnect().catch(() => {
+    void Promise.all([postgres.$disconnect(), invoiceDatabase.$disconnect()]).catch(() => {
       console.error("PostgreSQL client failed to disconnect.");
       process.exitCode = 1;
     });

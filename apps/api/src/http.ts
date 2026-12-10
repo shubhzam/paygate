@@ -1,11 +1,15 @@
-import { createServer, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 import type { HealthResponse } from "@paygate/shared";
 
-export function createHealthServer(checkHealth: () => Promise<HealthResponse>) {
+export function createHealthServer(
+  checkHealth: () => Promise<HealthResponse>,
+  handleInvoice?: (path: string, request: IncomingMessage, response: ServerResponse) => Promise<boolean>,
+) {
   return createServer(async (request, response) => {
     const path = request.url?.split("?", 1)[0];
     if (path !== "/health") {
+      if (path && await handleInvoice?.(path, request, response)) return;
       return send(response, 404, { error: "NOT_FOUND" });
     }
 

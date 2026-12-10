@@ -6,3 +6,40 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum InvoiceAuditEventType {
+  INVOICE_RECEIVED
+  DOCUMENT_DOWNLOAD_PREPARED
+  INVOICE_EXTRACTION_STARTED
+  INVOICE_EXTRACTION_SUCCEEDED
+  INVOICE_EXTRACTION_NO_TEXT
+  INVOICE_EXTRACTION_REJECTED
+  INVOICE_EXTRACTION_OUTPUT_LIMIT
+  INVOICE_EXTRACTION_TIMEOUT
+  INVOICE_EXTRACTION_UNAVAILABLE
+
+  @@map("invoice_audit_event_type")
+}
+
+model InvoiceReceipt {
+  id            String              @id @db.Uuid
+  submissionKey String              @unique @map("submission_key") @db.Uuid
+  sha256        Bytes
+  pdfBytes      Bytes               @map("pdf_bytes")
+  receivedAt    DateTime            @default(now()) @map("received_at") @db.Timestamptz(3)
+  auditEvents   InvoiceAuditEvent[]
+
+  @@map("invoice_receipt")
+}
+
+model InvoiceAuditEvent {
+  id         String                @id @db.Uuid
+  invoiceId  String                @map("invoice_id") @db.Uuid
+  invoice    InvoiceReceipt        @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  type       InvoiceAuditEventType
+  actor      String
+  requestId  String                @map("request_id") @db.Uuid
+  occurredAt DateTime              @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  @@map("invoice_audit_event")
+}

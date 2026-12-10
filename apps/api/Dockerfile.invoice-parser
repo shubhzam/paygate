@@ -1,0 +1,6 @@
+FROM debian:13-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils=25.03.0-5+deb13u4 poppler-data fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+USER 65532:65532
+ENTRYPOINT ["/usr/bin/timeout", "--kill-after=1s", "4s", "/usr/bin/pdftotext", "-enc", "UTF-8", "-nopgbrk", "-", "-"]
